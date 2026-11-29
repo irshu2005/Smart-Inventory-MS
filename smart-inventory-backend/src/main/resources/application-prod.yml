@@ -1,0 +1,15 @@
+app:
+  openapi-enabled: false
+  hsts-enabled: true
+  cookie-secure: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    org.springframework.security: WARN
+    org.hibernate.SQL: WARN
