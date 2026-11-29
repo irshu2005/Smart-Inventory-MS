@@ -1,0 +1,10 @@
+app:
+  cors-allowed-origins: http://localhost:5173
+  openapi-enabled: false
+  hsts-enabled: false
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
