@@ -1,6 +1,8 @@
 # Smart Inventory backend
 
-Spring Boot API for the inventory system. Step 2 adds authentication and authorization. Inventory APIs are not implemented yet.
+Spring Boot API for authentication, master data, and stock lots. A practical guide for setup, roles, and the current APIs is in [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
+Transfer and return APIs are not implemented. The database tables for them are reserved for later steps.
 
 The API listens on port 8080. Local MySQL from Docker Compose is published on host port 3307 so it does not use an existing MySQL on 3306. The future React app is expected at `http://localhost:5173`. Those two origins are the same site (both `localhost`) and different origins, which matches the cookie and CORS settings below.
 
@@ -40,7 +42,9 @@ $env:JAVA_TOOL_OPTIONS = "-Duser.timezone=UTC"
 mvn spring-boot:run
 ```
 
-`http://localhost:8080/actuator/health` should return `{"status":"UP"}` without database details. With the `dev` profile, OpenAPI is available at `http://localhost:8080/swagger-ui.html`.
+`http://localhost:8080/actuator/health` returns `{"groups":["liveness","readiness"],"status":"UP"}` without database details. With the `dev` profile, OpenAPI is available at `http://localhost:8080/swagger-ui.html`.
+
+Stock lots are at `/api/v1/stock-lots`. Creating a lot writes one `RECEIPT`. A later quantity correction writes an `ADJUSTMENT` and does not change that receipt. See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for request fields, search filters, and which roles can write.
 
 Run the JVM in UTC (`-Duser.timezone=UTC`). Lockout and refresh expiry are stored in `DATETIME` columns from the JVM clock. Changing the process time zone later shifts those values.
 

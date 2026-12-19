@@ -19,7 +19,9 @@ import java.util.Set;
 public class AuditWriter {
 
     private static final Set<String> FIELD_NAMES = Set.of(
-            "name", "address", "phone", "district", "returnable", "attributes", "active");
+            "name", "address", "phone", "district", "returnable", "attributes", "active",
+            "category", "vendor", "unit", "purchaseOrderNo", "purchaseDate", "rate", "quantity",
+            "rackNo", "partsNumber", "serialNumber");
 
     private final AuditEventRepository events;
     private final AppUserRepository users;
