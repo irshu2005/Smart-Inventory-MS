@@ -201,7 +201,9 @@ class MasterDataRedTest {
             case CATEGORY -> {
                 assertThat(json.read("$.returnable", Boolean.class)).isTrue();
                 assertThat(readStrings(json, "$.attributes")).containsExactly("Size");
-                assertThat(body).doesNotContain("lowStockThreshold").doesNotContain("low_stock_threshold");
+                assertThat(json.read("$.lowStockThreshold", Integer.class)).isZero();
+                assertThat(body).doesNotContain("low_stock_threshold");
+                assertThat(jdbc.queryForObject("SELECT low_stock_threshold FROM category WHERE id = ?", Integer.class, id)).isZero();
             }
             case VENDOR -> {
                 assertThat(json.read("$.address", String.class)).isEqualTo(SEED_ADDRESS);
@@ -437,16 +439,27 @@ class MasterDataRedTest {
     }
 
     @Test
-    void createdCategoryStoresLowStockThresholdAsZeroAndOmitsIt() throws Exception {
+    void createdCategoryStoresAndReturnsLowStockThresholdWithZeroDefault() throws Exception {
         MvcResult result = exchange("POST", MasterType.CATEGORY.collection(), adminToken,
                 "{\"name\":" + js(unique("threshold")) + ",\"returnable\":false,\"attributes\":[\"Size\"],\"lowStockThreshold\":99}");
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         String body = result.getResponse().getContentAsString();
-        assertThat(body).doesNotContain("lowStockThreshold").doesNotContain("low_stock_threshold");
+        assertThat(JsonPath.parse(body).read("$.lowStockThreshold", Integer.class)).isEqualTo(99);
+        assertThat(body).doesNotContain("low_stock_threshold");
         assertThat(JsonPath.parse(body).read("$.returnable", Boolean.class)).isFalse();
         Integer threshold = jdbc.queryForObject(
                 "SELECT low_stock_threshold FROM category WHERE id = ?", Integer.class, jsonId(result));
-        assertThat(threshold).isZero();
+        assertThat(threshold).isEqualTo(99);
+
+        MvcResult defaultResult = exchange("POST", MasterType.CATEGORY.collection(), adminToken,
+                "{\"name\":" + js(unique("threshold")) + ",\"returnable\":false,\"attributes\":[\"Size\"]}");
+        assertThat(defaultResult.getResponse().getStatus()).isEqualTo(200);
+        String defaultBody = defaultResult.getResponse().getContentAsString();
+        assertThat(JsonPath.parse(defaultBody).read("$.lowStockThreshold", Integer.class)).isZero();
+        assertThat(defaultBody).doesNotContain("low_stock_threshold");
+        Integer defaultThreshold = jdbc.queryForObject(
+                "SELECT low_stock_threshold FROM category WHERE id = ?", Integer.class, jsonId(defaultResult));
+        assertThat(defaultThreshold).isZero();
     }
 
     @Test

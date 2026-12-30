@@ -103,11 +103,11 @@ class StockLotIntegrationTest {
     }
 
     @Test
-    void schemaRemainsAtVersion3() {
+    void schemaRemainsAtVersion4() {
         String version = jdbc.queryForObject(
                 "SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1",
                 String.class);
-        assertThat(version).isEqualTo("3");
+        assertThat(version).isEqualTo("4");
     }
 
     @Test
