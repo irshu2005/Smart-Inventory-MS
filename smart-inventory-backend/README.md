@@ -132,3 +132,41 @@ Tests start MySQL with Testcontainers. Docker must be running.
 ## Dependency scan
 
 The last OWASP Dependency-Check 12.1.3 run used the local NVD cache. That cache was not a fresh NVD download: the update was skipped because a check had finished within the previous 240 minutes. An earlier refresh of the same cache failed to insert CVE-2026-6785 and CVE-2026-6786 because their reference URLs were longer than the cache column allows. Those two rows may still be absent. The run found no vulnerable dependencies in the report it produced, and that result is not a claim that a fresh NVD database was scanned. No vulnerability suppressions were added.
+
+## Full-stack Modules (Steps 5-10)
+
+In addition to Auth, Master Data, and Stock Lots, the backend now exposes:
+
+- **Transfers** (`/api/v1/transfers`, `/api/v1/transfers/open-lines`): multi-line central-warehouse transfers to active branch offices (`ADMIN`, `STOREKEEPER` write; all roles read).
+- **Item Returns** (`/api/v1/returns`): returns against open returnable transfer lines with per-line conditions `GOOD`, `NEEDS_REPAIR`, `UNREPAIRABLE`, `EXEMPTION`.
+- **Stock Movements** (`/api/v1/stock-movements`): filtered, paged stock ledger history.
+- **Excel Export** (`/api/v1/stock-lots/export`): Apache POI `.xlsx` export matching stock-lot filters.
+- **Dashboard Report** (`/api/v1/reports/dashboard`): totals, on-hand value, condition counts, low-stock alerts, and recent movements.
+- **Audit Log** (`/api/v1/audit-events`): `ADMIN`-only filtered, paged audit history.
+- **User Management** (`/api/v1/users`): `ADMIN`-only create, role/active update, password reset, and unlock.
+
+## Dev Seed Data (dev profile only)
+
+Set `SPRING_PROFILES_ACTIVE=dev` and `APP_SEED_ENABLED=true` to idempotently seed sample users, masters, stock lots, a transfer, and a partial return on startup. Sample dev-only logins:
+
+- `admin` / `AdminPass12345!` (`ADMIN`)
+- `storekeeper` / `StorePass12345!` (`STOREKEEPER`)
+- `auditor` / `AuditPass12345!` (`AUDITOR`)
+
+## Running Full Stack with Docker Compose
+
+From `smart-inventory-backend` (with `.env` populated):
+
+```powershell
+docker compose -f docker-compose.fullstack.yml up --build -d
+```
+
+Frontend: `http://localhost:5173` (proxies `/api` to backend). Backend: `http://localhost:8080`.
+
+## Deployment Notes
+
+- **Same-site deployment**: Refresh cookies use `SameSite=Strict`; serve frontend and backend on the same site (or behind the same reverse proxy) in production.
+- **Single-instance rate limiter**: `InMemoryRateLimiter` is per-JVM and not shared across multiple replicas.
+- **Memory sizing**: Argon2id uses 128 MiB per concurrent hash; allocate at least a ~2 GB container with `-Xmx1g`.
+- **Timezone**: Always run the JVM with `-Duser.timezone=UTC`.
+- See [docs/SECURITY.md](docs/SECURITY.md) for security controls and remaining risks.
