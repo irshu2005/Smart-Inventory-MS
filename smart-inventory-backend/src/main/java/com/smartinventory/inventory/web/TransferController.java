@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 import java.time.LocalDate;
 
 @RestController
@@ -35,9 +37,11 @@ public class TransferController {
             @RequestParam(required = false) String requestNumber,
             @RequestParam(required = false) Long branchOfficeId,
             @RequestParam(required = false) LocalDate fromDate,
-            @RequestParam(required = false) LocalDate toDate
+            @RequestParam(required = false) LocalDate toDate,
+            @RequestParam(required = false) String lotName,
+            @RequestParam(required = false) String status
     ) {
-        return service.list(page, size, requestNumber, branchOfficeId, fromDate, toDate);
+        return service.list(page, size, requestNumber, branchOfficeId, fromDate, toDate, lotName, status);
     }
 
     @GetMapping("/{id}")
@@ -60,6 +64,12 @@ public class TransferController {
             @RequestParam(required = false) LocalDate toDate
     ) {
         return service.listOpenLines(page, size, returnableOnly, branchOfficeId, categoryId, itemName, requestNumber, fromDate, toDate);
+    }
+
+    @GetMapping("/{id}/movements")
+    @PreAuthorize("hasAnyRole('ADMIN','STOREKEEPER','AUDITOR')")
+    public List<StockMovementResponse> movements(@PathVariable long id) {
+        return service.movements(id);
     }
 
     @PostMapping

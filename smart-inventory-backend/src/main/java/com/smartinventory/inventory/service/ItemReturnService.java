@@ -143,6 +143,41 @@ public class ItemReturnService {
         return toResponse(itemReturn, lines);
     }
 
+    /** Return lines matching the return list filters, ordered by return date desc, capped for export. */
+    @Transactional(readOnly = true)
+    public List<ItemReturnLine> findLinesForExport(
+            String returnNumber,
+            Long branchOfficeId,
+            ReturnCondition condition,
+            LocalDate fromDate,
+            LocalDate toDate
+    ) {
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw StockRules.invalid();
+        }
+        Specification<ItemReturnLine> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (returnNumber != null && !returnNumber.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("itemReturn").get("returnNumber")), contains(returnNumber), '\\'));
+            }
+            if (branchOfficeId != null) {
+                predicates.add(cb.equal(root.get("transferLine").get("transfer").get("branchOffice").get("id"), branchOfficeId));
+            }
+            if (condition != null) {
+                predicates.add(cb.equal(root.get("condition"), condition));
+            }
+            if (fromDate != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("itemReturn").get("returnDate"), fromDate));
+            }
+            if (toDate != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("itemReturn").get("returnDate"), toDate));
+            }
+            return predicates.isEmpty() ? cb.conjunction() : cb.and(predicates.toArray(Predicate[]::new));
+        };
+        Sort sort = Sort.by(Sort.Order.desc("itemReturn.returnDate"), Sort.Order.desc("itemReturn.id"), Sort.Order.asc("id"));
+        return returnLines.findAll(spec, PageRequest.of(0, 10_000, sort)).getContent();
+    }
+
     public ItemReturnResponse create(ItemReturnRequest request, HttpServletRequest httpRequest) {
         String retNo = request.returnNumber().trim();
         if (retNo.isEmpty()) {

@@ -1,9 +1,9 @@
 export type Role = "ADMIN" | "STOREKEEPER" | "AUDITOR";
 export interface ApiErrorBody { timestamp?: string; status: number; error?: string; message: string; path?: string; referenceId?: string; }
-export interface PageResponse<T> { items: T[]; page: number; size: number; totalElements: number; totalPages: number; }
+export interface PageResponse<T> { content: T[]; page: number; size: number; totalElements: number; totalPages: number; }
 export interface CurrentUser { id: number; username: string; role: Role; mustChangePassword: boolean; }
 export interface AccessTokenResponse { accessToken: string; tokenType: string; expiresInSeconds: number; mustChangePassword: boolean; }
-export interface Category { id: number; name: string; returnable: boolean; active: boolean; attributes: string[]; }
+export interface Category { id: number; name: string; returnable: boolean; active: boolean; attributes: string[]; lowStockThreshold: number; }
 export interface Vendor { id: number; name: string; address: string | null; phone: string | null; active: boolean; }
 export interface BranchOffice { id: number; name: string; address: string | null; district: string | null; phone: string | null; active: boolean; }
 export interface Unit { id: number; name: string; active: boolean; }

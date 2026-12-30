@@ -24,7 +24,7 @@ public class AuditWriter {
             "rackNo", "partsNumber", "serialNumber",
             "requestNumber", "branchOffice", "transferDate", "lines",
             "returnNumber", "returnDate",
-            "username", "role", "password", "unlocked", "mustChangePassword");
+            "username", "role", "password", "unlocked", "mustChangePassword", "lowStockThreshold");
 
     private final AuditEventRepository events;
     private final AppUserRepository users;

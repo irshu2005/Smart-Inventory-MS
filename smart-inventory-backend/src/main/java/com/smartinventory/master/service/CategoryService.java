@@ -2,6 +2,7 @@ package com.smartinventory.master.service;
 
 import com.smartinventory.audit.service.AuditWriter;
 import com.smartinventory.inventory.repo.StockLotRepository;
+import com.smartinventory.inventory.repo.TransferLineRepository;
 import com.smartinventory.master.domain.Category;
 import com.smartinventory.master.domain.CategoryAttribute;
 import com.smartinventory.master.repo.CategoryAttributeRepository;
@@ -31,17 +32,20 @@ public class CategoryService {
     private final CategoryRepository categories;
     private final CategoryAttributeRepository attributes;
     private final StockLotRepository stockLots;
+    private final TransferLineRepository transferLines;
     private final AuditWriter audit;
 
     public CategoryService(
             CategoryRepository categories,
             CategoryAttributeRepository attributes,
             StockLotRepository stockLots,
+            TransferLineRepository transferLines,
             AuditWriter audit
     ) {
         this.categories = categories;
         this.attributes = attributes;
         this.stockLots = stockLots;
+        this.transferLines = transferLines;
         this.audit = audit;
     }
 
@@ -74,13 +78,13 @@ public class CategoryService {
         Category category = new Category();
         category.setName(name);
         category.setReturnable(returnable);
-        category.setLowStockThreshold(0);
+        category.setLowStockThreshold(request.lowStockThreshold() == null ? 0 : request.lowStockThreshold());
         category.setActive(true);
         category.setCreatedAt(now);
         category.setUpdatedAt(now);
         save(category);
         replaceAttributes(category, labels);
-        audit.record("MASTER_CREATED", ENTITY, category.getId(), List.of("name", "returnable", "attributes"), http);
+        audit.record("MASTER_CREATED", ENTITY, category.getId(), List.of("name", "returnable", "attributes", "lowStockThreshold"), http);
         return response(category, labels);
     }
 
@@ -106,8 +110,15 @@ public class CategoryService {
             changed.add("name");
         }
         if (category.isReturnable() != returnable) {
+            if (transferLines.existsByStockLot_Category_Id(id)) {
+                throw MasterRules.conflict();
+            }
             category.setReturnable(returnable);
             changed.add("returnable");
+        }
+        if (request.lowStockThreshold() != null && request.lowStockThreshold() != category.getLowStockThreshold()) {
+            category.setLowStockThreshold(request.lowStockThreshold());
+            changed.add("lowStockThreshold");
         }
         if (attributesChanged) {
             replaceAttributes(category, labels);
@@ -191,6 +202,6 @@ public class CategoryService {
     }
 
     private static CategoryResponse response(Category category, List<String> labels) {
-        return new CategoryResponse(category.getId(), category.getName(), category.isReturnable(), category.isActive(), labels);
+        return new CategoryResponse(category.getId(), category.getName(), category.isReturnable(), category.isActive(), labels, category.getLowStockThreshold());
     }
 }

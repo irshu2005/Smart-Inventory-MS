@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { branchApi, stockLotApi, transferApi } from "../api/endpoints";
-import type { BranchOffice, PageResponse, StockLot, Transfer } from "../api/types";
+import type { BranchOffice, PageResponse, StockLot, StockMovement, Transfer } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Pagination } from "../components/Pagination";
@@ -16,6 +16,14 @@ export function TransfersPage() {
   const [pageData, setPageData] = useState<PageResponse<Transfer> | null>(null);
   const [page, setPage] = useState(0);
   const [fReqNo, setFReqNo] = useState("");
+  const [fBranch, setFBranch] = useState("");
+  const [fLotName, setFLotName] = useState("");
+  const [fStatus, setFStatus] = useState("");
+  const [fFrom, setFFrom] = useState("");
+  const [fTo, setFTo] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [movementFor, setMovementFor] = useState<Transfer | null>(null);
+  const [movements, setMovements] = useState<StockMovement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -33,19 +41,49 @@ export function TransfersPage() {
       branchApi.list({ size: 100, active: true }),
       stockLotApi.list({ size: 100, available: true }),
     ]);
-    setBranches(b.items);
-    setAvailableLots(l.items);
+    setBranches(b.content);
+    setAvailableLots(l.content);
   }, []);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
     try {
-      setPageData(await transferApi.list({ page, size: 20, requestNumber: fReqNo.trim() || undefined }));
+      setPageData(await transferApi.list({ page, size: 20, requestNumber: fReqNo.trim() || undefined, branchOfficeId: fBranch ? Number(fBranch) : undefined, lotName: fLotName.trim() || undefined, status: fStatus || undefined, fromDate: fFrom || undefined, toDate: fTo || undefined }));
     } catch (e) { setError(e); } finally { setLoading(false); }
-  }, [page, fReqNo]);
+  }, [page, fReqNo, fBranch, fLotName, fStatus, fFrom, fTo]);
 
   useEffect(() => { void loadRefs().catch(setError); }, [loadRefs]);
   useEffect(() => { void load(); }, [load]);
+
+  function historyFilters() {
+    return {
+      requestNumber: fReqNo.trim() || undefined,
+      branchOfficeId: fBranch ? Number(fBranch) : undefined,
+      lotName: fLotName.trim() || undefined,
+      status: fStatus || undefined,
+      fromDate: fFrom || undefined,
+      toDate: fTo || undefined,
+    };
+  }
+
+  async function onExport() {
+    setExporting(true); setError(null);
+    try {
+      const blob = await transferApi.exportXlsx(historyFilters());
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "transfers.xlsx"; a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) { setError(err); } finally { setExporting(false); }
+  }
+
+  async function showMovements(t: Transfer) {
+    setError(null);
+    try {
+      setMovements(await transferApi.movements(t.id));
+      setMovementFor(t);
+    } catch (err) { setError(err); }
+  }
 
   function addToCart() {
     setError(null);
@@ -142,16 +180,35 @@ export function TransfersPage() {
       )}
 
       <div className="card">
-        <h3>Transfer History</h3>
-        <div className="filters">
-          <div className="field"><label>Request Number</label><input value={fReqNo} onChange={(e) => { setFReqNo(e.target.value); setPage(0); }} /></div>
+        <div className="page-header">
+          <h3>Transfer History</h3>
+          <button className="btn" disabled={exporting} onClick={() => void onExport()}>{exporting ? "Exporting..." : "Export Excel (.xlsx)"}</button>
         </div>
-        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.items.length === 0 ? <div className="empty">No transfers found.</div> : (
+        <div className="filters">
+                    <div className="field"><label>Request Number</label><input value={fReqNo} onChange={(e) => { setFReqNo(e.target.value); setPage(0); }} /></div>
+          <div className="field"><label>Branch Office</label>
+            <select value={fBranch} onChange={(e) => { setFBranch(e.target.value); setPage(0); }}>
+              <option value="">All</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </div>
+          <div className="field"><label>Lot Name</label><input value={fLotName} onChange={(e) => { setFLotName(e.target.value); setPage(0); }} /></div>
+          <div className="field"><label>Status</label>
+            <select value={fStatus} onChange={(e) => { setFStatus(e.target.value); setPage(0); }}>
+              <option value="">All</option>
+              <option value="OPEN">Open</option>
+              <option value="FULLY_RETURNED">Fully returned</option>
+            </select>
+          </div>
+          <div className="field"><label>From</label><input type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} /></div>
+          <div className="field"><label>To</label><input type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} /></div>
+        </div>
+        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.content.length === 0 ? <div className="empty">No transfers found.</div> : (
           <>
             <table>
-              <thead><tr><th>Request #</th><th>Date</th><th>Branch Office</th><th>By</th><th>Lines</th></tr></thead>
+              <thead><tr><th>Request #</th><th>Date</th><th>Branch Office</th><th>By</th><th>Lines</th><th>Actions</th></tr></thead>
               <tbody>
-                {pageData.items.map((t) => (
+                {pageData.content.map((t) => (
                   <tr key={t.id}>
                     <td><strong>{t.requestNumber}</strong></td>
                     <td>{t.transferDate}</td>
@@ -165,6 +222,7 @@ export function TransfersPage() {
                         </div>
                       ))}
                     </td>
+                    <td><button className="btn btn-sm" onClick={() => void showMovements(t)}>Movements</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -173,6 +231,31 @@ export function TransfersPage() {
           </>
         )}
       </div>
+      {movementFor && (
+        <div className="card">
+          <div className="page-header">
+            <h3>Movements for {movementFor.requestNumber}</h3>
+            <button className="btn btn-sm" onClick={() => setMovementFor(null)}>Close</button>
+          </div>
+          {movements.length === 0 ? <div className="empty">No movements recorded.</div> : (
+            <table>
+              <thead><tr><th>When (UTC)</th><th>Lot</th><th>Type</th><th>On-Hand Δ</th><th>Repair Δ</th><th>Write-Off Δ</th><th>Exempt Δ</th><th>Document</th><th>By</th></tr></thead>
+              <tbody>
+                {movements.map((m) => (
+                  <tr key={m.id}>
+                    <td>{m.createdAt.replace("T", " ").slice(0, 19)}</td>
+                    <td>{m.stockLotName}</td>
+                    <td><span className="badge badge-blue">{m.movementType}</span></td>
+                    <td>{m.quantityDelta}</td><td>{m.repairDelta}</td><td>{m.writtenOffDelta}</td><td>{m.exemptDelta}</td>
+                    <td>{m.documentType ? m.documentType + " #" + (m.documentId ?? "") : "-"}</td>
+                    <td>{m.createdByUsername ?? "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
     </div>
   );
 }

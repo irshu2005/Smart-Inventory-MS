@@ -44,12 +44,12 @@ export function StockMovementsPage() {
           <div className="field"><label>From</label><input type="date" value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(0); }} /></div>
           <div className="field"><label>To</label><input type="date" value={toDate} onChange={(e) => { setToDate(e.target.value); setPage(0); }} /></div>
         </div>
-        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.items.length === 0 ? <div className="empty">No movements found.</div> : (
+        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.content.length === 0 ? <div className="empty">No movements found.</div> : (
           <>
             <table>
               <thead><tr><th>When (UTC)</th><th>Lot</th><th>Type</th><th>On-Hand Δ</th><th>Repair Δ</th><th>Write-Off Δ</th><th>Exempt Δ</th><th>Document</th><th>By</th><th>Note</th></tr></thead>
               <tbody>
-                {pageData.items.map((m) => (
+                {pageData.content.map((m) => (
                   <tr key={m.id}>
                     <td>{m.createdAt.replace("T", " ").slice(0, 19)}</td>
                     <td>{m.stockLotName} (#{m.stockLotId})</td>

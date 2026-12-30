@@ -8,8 +8,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 
 public interface StockMovementRepository extends JpaRepository<StockMovement, Long>, JpaSpecificationExecutor<StockMovement> {
+
+    List<StockMovement> findByDocumentTypeAndDocumentIdOrderByIdAsc(String documentType, Long documentId);
+
+    List<StockMovement> findByDocumentTypeAndDocumentIdInOrderByIdAsc(String documentType, Collection<Long> documentIds);
 
     boolean existsByStockLot_IdAndMovementType(long stockLotId, MovementType movementType);
 

@@ -78,12 +78,12 @@ export function BranchOfficesPage() {
             </select>
           </div>
         </div>
-        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.items.length === 0 ? <div className="empty">No branch offices found.</div> : (
+        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.content.length === 0 ? <div className="empty">No branch offices found.</div> : (
           <>
             <table>
               <thead><tr><th>Name</th><th>District</th><th>Address</th><th>Phone</th><th>Status</th>{isAdmin && <th>Actions</th>}</tr></thead>
               <tbody>
-                {pageData.items.map((b) => (
+                {pageData.content.map((b) => (
                   <tr key={b.id}>
                     <td>{b.name}</td><td>{b.district ?? "-"}</td><td>{b.address ?? "-"}</td><td>{b.phone ?? "-"}</td>
                     <td><span className={b.active ? "badge badge-green" : "badge badge-red"}>{b.active ? "Active" : "Inactive"}</span></td>

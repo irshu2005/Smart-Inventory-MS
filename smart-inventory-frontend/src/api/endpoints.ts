@@ -64,11 +64,14 @@ export const transferApi = {
   openLines: (p: Record<string, string | number | boolean | undefined | null> = {}) => apiFetch<PageResponse<TransferLine>>("/api/v1/transfers/open-lines" + buildQuery(p)),
   create: (b: { requestNumber: string; branchOfficeId: number; transferDate: string; lines: { stockLotId: number; quantity: number }[] }) =>
     apiFetch<Transfer>("/api/v1/transfers", { method: "POST", body: JSON.stringify(b) }),
+  movements: (id: number) => apiFetch<StockMovement[]>("/api/v1/transfers/" + id + "/movements"),
+  exportXlsx: (p: Record<string, string | number | boolean | undefined | null> = {}) => apiDownloadBlob("/api/v1/transfers/export" + buildQuery(p)),
 };
 export const returnApi = {
   list: (p: Record<string, string | number | boolean | undefined | null> = {}) => apiFetch<PageResponse<ItemReturn>>("/api/v1/returns" + buildQuery(p)),
   create: (b: { returnNumber: string; returnDate: string; lines: { transferLineId: number; quantity: number; condition: ReturnCondition }[] }) =>
     apiFetch<ItemReturn>("/api/v1/returns", { method: "POST", body: JSON.stringify(b) }),
+  exportXlsx: (p: Record<string, string | number | boolean | undefined | null> = {}) => apiDownloadBlob("/api/v1/returns/export" + buildQuery(p)),
 };
 export const movementApi = {
   list: (p: Record<string, string | number | boolean | undefined | null> = {}) => apiFetch<PageResponse<StockMovement>>("/api/v1/stock-movements" + buildQuery(p)),
@@ -85,4 +88,6 @@ export const userApi = {
   update: (id: number, b: { role: Role; active: boolean }) => apiFetch<ManagedUser>("/api/v1/users/" + id, { method: "PUT", body: JSON.stringify(b) }),
   resetPassword: (id: number, newPassword: string) => apiFetch<ManagedUser>("/api/v1/users/" + id + "/reset-password", { method: "POST", body: JSON.stringify({ newPassword }) }),
   unlock: (id: number) => apiFetch<ManagedUser>("/api/v1/users/" + id + "/unlock", { method: "POST" }),
+  activate: (id: number) => apiFetch<ManagedUser>("/api/v1/users/" + id + "/activate", { method: "POST" }),
+  deactivate: (id: number) => apiFetch<ManagedUser>("/api/v1/users/" + id + "/deactivate", { method: "POST" }),
 };

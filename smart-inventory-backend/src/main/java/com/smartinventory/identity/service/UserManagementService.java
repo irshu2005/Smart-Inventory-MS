@@ -156,6 +156,11 @@ public class UserManagementService {
         return toResponse(user);
     }
 
+    public UserResponse setActive(long id, boolean active, HttpServletRequest httpRequest) {
+        AppUser user = users.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "The request is invalid"));
+        return update(id, new UpdateUserRequest(user.getRole(), active), httpRequest);
+    }
+
     public UserResponse resetPassword(long id, ResetPasswordRequest request, HttpServletRequest httpRequest) {
         AppUser user = users.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "The request is invalid"));
         if (request.newPassword().equalsIgnoreCase(user.getUsername())) {

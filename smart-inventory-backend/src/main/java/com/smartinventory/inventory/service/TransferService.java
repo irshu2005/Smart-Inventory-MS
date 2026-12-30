@@ -9,11 +9,13 @@ import com.smartinventory.inventory.domain.StockMovement;
 import com.smartinventory.inventory.domain.Transfer;
 import com.smartinventory.inventory.domain.TransferLine;
 import com.smartinventory.inventory.domain.TransferLineStatus;
+import com.smartinventory.inventory.repo.ItemReturnLineRepository;
 import com.smartinventory.inventory.repo.StockLotRepository;
 import com.smartinventory.inventory.repo.StockMovementRepository;
 import com.smartinventory.inventory.repo.TransferLineRepository;
 import com.smartinventory.inventory.repo.TransferRepository;
 import com.smartinventory.inventory.web.TransferLineRequest;
+import com.smartinventory.inventory.web.StockMovementResponse;
 import com.smartinventory.inventory.web.TransferLineResponse;
 import com.smartinventory.inventory.web.TransferRequest;
 import com.smartinventory.inventory.web.TransferResponse;
@@ -21,6 +23,8 @@ import com.smartinventory.master.domain.BranchOffice;
 import com.smartinventory.master.repo.BranchOfficeRepository;
 import com.smartinventory.master.web.PageResponse;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -57,6 +61,7 @@ public class TransferService {
     private final TransferLineRepository transferLines;
     private final StockLotRepository lots;
     private final StockMovementRepository movements;
+    private final ItemReturnLineRepository returnLines;
     private final BranchOfficeRepository branchOffices;
     private final AppUserRepository users;
     private final AuditWriter audit;
@@ -66,6 +71,7 @@ public class TransferService {
             TransferLineRepository transferLines,
             StockLotRepository lots,
             StockMovementRepository movements,
+            ItemReturnLineRepository returnLines,
             BranchOfficeRepository branchOffices,
             AppUserRepository users,
             AuditWriter audit
@@ -74,6 +80,7 @@ public class TransferService {
         this.transferLines = transferLines;
         this.lots = lots;
         this.movements = movements;
+        this.returnLines = returnLines;
         this.branchOffices = branchOffices;
         this.users = users;
         this.audit = audit;
@@ -86,12 +93,38 @@ public class TransferService {
             String requestNumber,
             Long branchOfficeId,
             LocalDate fromDate,
-            LocalDate toDate
+            LocalDate toDate,
+            String lotName,
+            String status
+    ) {
+        Specification<Transfer> spec = transferSpec(requestNumber, branchOfficeId, fromDate, toDate, lotName, status);
+        PageRequest pageable = pageRequest(page, size, Sort.by(Sort.Order.desc("transferDate"), Sort.Order.desc("id")));
+        Page<Transfer> result = transfers.findAll(spec, pageable);
+        List<Long> ids = result.getContent().stream().map(Transfer::getId).toList();
+        Map<Long, List<TransferLine>> linesByTransfer = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (TransferLine line : transferLines.findByTransfer_IdInOrderByIdAsc(ids)) {
+                linesByTransfer.computeIfAbsent(line.getTransfer().getId(), k -> new ArrayList<>()).add(line);
+            }
+        }
+        List<TransferResponse> items = result.getContent().stream()
+                .map(t -> toResponse(t, linesByTransfer.getOrDefault(t.getId(), List.of())))
+                .toList();
+        return new PageResponse<>(items, result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
+    }
+
+    private Specification<Transfer> transferSpec(
+            String requestNumber,
+            Long branchOfficeId,
+            LocalDate fromDate,
+            LocalDate toDate,
+            String lotName,
+            String status
     ) {
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
             throw StockRules.invalid();
         }
-        PageRequest pageable = pageRequest(page, size, Sort.by(Sort.Order.desc("transferDate"), Sort.Order.desc("id")));
+        String normalizedStatus = normalizeStatus(status);
         Specification<Transfer> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (requestNumber != null && !requestNumber.isBlank()) {
@@ -106,20 +139,95 @@ public class TransferService {
             if (toDate != null) {
                 predicates.add(cb.lessThanOrEqualTo(root.get("transferDate"), toDate));
             }
+            if (lotName != null && !lotName.isBlank()) {
+                Subquery<Long> lotSub = query.subquery(Long.class);
+                Root<TransferLine> lineRoot = lotSub.from(TransferLine.class);
+                lotSub.select(lineRoot.get("id")).where(
+                        cb.equal(lineRoot.get("transfer").get("id"), root.get("id")),
+                        cb.like(cb.lower(lineRoot.get("stockLot").get("name")), contains(lotName), '\\')
+                );
+                predicates.add(cb.exists(lotSub));
+            }
+            if (normalizedStatus != null) {
+                Subquery<Long> openSub = query.subquery(Long.class);
+                Root<TransferLine> openRoot = openSub.from(TransferLine.class);
+                openSub.select(openRoot.get("id")).where(
+                        cb.equal(openRoot.get("transfer").get("id"), root.get("id")),
+                        cb.greaterThan(openRoot.get("outstandingQuantity"), 0)
+                );
+                if ("OPEN".equals(normalizedStatus)) {
+                    predicates.add(cb.exists(openSub));
+                } else {
+                    predicates.add(cb.not(cb.exists(openSub)));
+                }
+            }
             return predicates.isEmpty() ? cb.conjunction() : cb.and(predicates.toArray(Predicate[]::new));
         };
-        Page<Transfer> result = transfers.findAll(spec, pageable);
-        List<Long> ids = result.getContent().stream().map(Transfer::getId).toList();
-        Map<Long, List<TransferLine>> linesByTransfer = new HashMap<>();
-        if (!ids.isEmpty()) {
-            for (TransferLine line : transferLines.findByTransfer_IdInOrderByIdAsc(ids)) {
-                linesByTransfer.computeIfAbsent(line.getTransfer().getId(), k -> new ArrayList<>()).add(line);
+        return spec;
+    }
+
+    private static String normalizeStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        String value = status.trim().toUpperCase(Locale.ROOT);
+        if ("OPEN".equals(value) || "FULLY_RETURNED".equals(value)) {
+            return value;
+        }
+        throw StockRules.invalid();
+    }
+
+    /** Transfer lines matching the transfer list filters, ordered by transfer date desc, capped for export. */
+    @Transactional(readOnly = true)
+    public List<TransferLine> findLinesForExport(
+            String requestNumber,
+            Long branchOfficeId,
+            LocalDate fromDate,
+            LocalDate toDate,
+            String lotName,
+            String status
+    ) {
+        Specification<Transfer> spec = transferSpec(requestNumber, branchOfficeId, fromDate, toDate, lotName, status);
+        Page<Transfer> page = transfers.findAll(spec, PageRequest.of(0, 10_000, Sort.by(Sort.Order.desc("transferDate"), Sort.Order.desc("id"))));
+        List<Long> ids = page.getContent().stream().map(Transfer::getId).toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<TransferLine>> byTransfer = new HashMap<>();
+        for (TransferLine line : transferLines.findByTransfer_IdInOrderByIdAsc(ids)) {
+            byTransfer.computeIfAbsent(line.getTransfer().getId(), k -> new ArrayList<>()).add(line);
+        }
+        List<TransferLine> ordered = new ArrayList<>();
+        for (Long id : ids) {
+            for (TransferLine line : byTransfer.getOrDefault(id, List.of())) {
+                if (lotName != null && !lotName.isBlank()
+                        && !line.getStockLot().getName().toLowerCase(Locale.ROOT).contains(lotName.trim().toLowerCase(Locale.ROOT))) {
+                    continue;
+                }
+                ordered.add(line);
+                if (ordered.size() >= 10_000) {
+                    return ordered;
+                }
             }
         }
-        List<TransferResponse> items = result.getContent().stream()
-                .map(t -> toResponse(t, linesByTransfer.getOrDefault(t.getId(), List.of())))
-                .toList();
-        return new PageResponse<>(items, result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
+        return ordered;
+    }
+
+    /** Movements recorded for this transfer and for returns against its lines. */
+    @Transactional(readOnly = true)
+    public List<StockMovementResponse> movements(long transferId) {
+        if (!transfers.existsById(transferId)) {
+            throw StockRules.missing();
+        }
+        List<Long> lineIds = transferLines.findByTransfer_IdOrderByIdAsc(transferId).stream().map(TransferLine::getId).toList();
+        List<Long> returnIds = lineIds.isEmpty() ? List.of() : returnLines.findByTransferLine_IdIn(lineIds).stream()
+                .map(rl -> rl.getItemReturn().getId()).distinct().toList();
+        List<StockMovement> found = new ArrayList<>(movements.findByDocumentTypeAndDocumentIdOrderByIdAsc("TRANSFER", transferId));
+        if (!returnIds.isEmpty()) {
+            found.addAll(movements.findByDocumentTypeAndDocumentIdInOrderByIdAsc("ITEM_RETURN", returnIds));
+        }
+        found.sort(Comparator.comparing(StockMovement::getCreatedAt).thenComparing(StockMovement::getId).reversed());
+        return found.stream().map(StockMovementService::toResponse).toList();
     }
 
     @Transactional(readOnly = true)

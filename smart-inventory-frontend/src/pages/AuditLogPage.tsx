@@ -34,12 +34,12 @@ export function AuditLogPage() {
           <div className="field"><label>Action</label><input value={action} onChange={(e) => { setAction(e.target.value); setPage(0); }} placeholder="e.g. TRANSFER_CREATE" /></div>
           <div className="field"><label>Entity Type</label><input value={entityType} onChange={(e) => { setEntityType(e.target.value); setPage(0); }} placeholder="e.g. STOCK_LOT" /></div>
         </div>
-        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.items.length === 0 ? <div className="empty">No audit events found.</div> : (
+        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.content.length === 0 ? <div className="empty">No audit events found.</div> : (
           <>
             <table>
               <thead><tr><th>When (UTC)</th><th>Actor</th><th>Action</th><th>Entity</th><th>IP</th><th>Changed Fields</th></tr></thead>
               <tbody>
-                {pageData.items.map((e) => (
+                {pageData.content.map((e) => (
                   <tr key={e.id}>
                     <td>{e.createdAt.replace("T", " ").slice(0, 19)}</td>
                     <td>{e.actorUsername ?? "-"}</td>

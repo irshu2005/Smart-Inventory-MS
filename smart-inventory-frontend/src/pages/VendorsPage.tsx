@@ -76,12 +76,12 @@ export function VendorsPage() {
             </select>
           </div>
         </div>
-        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.items.length === 0 ? <div className="empty">No vendors found.</div> : (
+        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.content.length === 0 ? <div className="empty">No vendors found.</div> : (
           <>
             <table>
               <thead><tr><th>Name</th><th>Address</th><th>Phone</th><th>Status</th>{isAdmin && <th>Actions</th>}</tr></thead>
               <tbody>
-                {pageData.items.map((v) => (
+                {pageData.content.map((v) => (
                   <tr key={v.id}>
                     <td>{v.name}</td><td>{v.address ?? "-"}</td><td>{v.phone ?? "-"}</td>
                     <td><span className={v.active ? "badge badge-green" : "badge badge-red"}>{v.active ? "Active" : "Inactive"}</span></td>

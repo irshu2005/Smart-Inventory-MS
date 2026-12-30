@@ -64,12 +64,12 @@ export function UnitsPage() {
             </select>
           </div>
         </div>
-        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.items.length === 0 ? <div className="empty">No units found.</div> : (
+        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.content.length === 0 ? <div className="empty">No units found.</div> : (
           <>
             <table>
               <thead><tr><th>Name</th><th>Status</th>{isAdmin && <th>Actions</th>}</tr></thead>
               <tbody>
-                {pageData.items.map((u) => (
+                {pageData.content.map((u) => (
                   <tr key={u.id}>
                     <td>{u.name}</td>
                     <td><span className={u.active ? "badge badge-green" : "badge badge-red"}>{u.active ? "Active" : "Inactive"}</span></td>

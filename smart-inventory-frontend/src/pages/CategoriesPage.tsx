@@ -18,6 +18,7 @@ export function CategoriesPage() {
   const [name, setName] = useState("");
   const [returnable, setReturnable] = useState(true);
   const [attributes, setAttributes] = useState<string[]>([""]);
+  const [threshold, setThreshold] = useState("0");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -32,12 +33,12 @@ export function CategoriesPage() {
   useEffect(() => { void load(); }, [load]);
 
   function resetForm() {
-    setEditingId(null); setName(""); setReturnable(true); setAttributes([""]);
+    setEditingId(null); setName(""); setReturnable(true); setAttributes([""]); setThreshold("0");
   }
 
   function startEdit(c: Category) {
     setEditingId(c.id); setName(c.name); setReturnable(c.returnable);
-    setAttributes(c.attributes.length > 0 ? [...c.attributes] : [""]);
+    setAttributes(c.attributes.length > 0 ? [...c.attributes] : [""]); setThreshold(String(c.lowStockThreshold ?? 0));
   }
 
   function moveAttr(idx: number, dir: -1 | 1) {
@@ -58,7 +59,12 @@ export function CategoriesPage() {
     }
     setSaving(true);
     try {
-      const payload = { name: name.trim(), returnable, attributes: cleaned };
+          const parsedThreshold = Number(threshold);
+    if (!Number.isInteger(parsedThreshold) || parsedThreshold < 0) {
+      setError(new Error("Low stock threshold must be a whole number of 0 or more."));
+      return;
+    }
+    const payload = { name: name.trim(), returnable, attributes: cleaned, lowStockThreshold: parsedThreshold };
       if (editingId) await categoryApi.update(editingId, payload);
       else await categoryApi.create(payload);
       resetForm();
@@ -95,6 +101,10 @@ export function CategoriesPage() {
                   <option value="true">Yes (Returnable)</option>
                   <option value="false">No (Non-returnable)</option>
                 </select>
+              </div>
+              <div className="field">
+                <label>Low Stock Threshold</label>
+                <input type="number" min="0" step="1" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
               </div>
             </div>
             <div className="field" style={{ marginBottom: 12 }}>
@@ -138,15 +148,15 @@ export function CategoriesPage() {
             </select>
           </div>
         </div>
-        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.items.length === 0 ? <div className="empty">No categories found.</div> : (
+        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.content.length === 0 ? <div className="empty">No categories found.</div> : (
           <>
             <table>
-              <thead><tr><th>Name</th><th>Returnable</th><th>Attributes</th><th>Status</th>{isAdmin && <th>Actions</th>}</tr></thead>
+              <thead><tr><th>Name</th><th>Returnable</th><th>Low Stock Threshold</th><th>Attributes</th><th>Status</th>{isAdmin && <th>Actions</th>}</tr></thead>
               <tbody>
-                {pageData.items.map((c) => (
+                {pageData.content.map((c) => (
                   <tr key={c.id}>
                     <td>{c.name}</td>
-                    <td>{c.returnable ? "Yes" : "No"}</td>
+                    <td>{c.returnable ? "Yes" : "No"}</td><td>{c.lowStockThreshold}</td>
                     <td>{c.attributes.join(", ")}</td>
                     <td><span className={c.active ? "badge badge-green" : "badge badge-red"}>{c.active ? "Active" : "Inactive"}</span></td>
                     {isAdmin && (

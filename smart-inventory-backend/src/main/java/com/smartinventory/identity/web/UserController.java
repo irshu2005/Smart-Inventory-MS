@@ -58,6 +58,18 @@ public class UserController {
         return service.update(id, request, httpRequest);
     }
 
+    @PostMapping("/{id}/activate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserResponse activate(@PathVariable long id, HttpServletRequest httpRequest) {
+        return service.setActive(id, true, httpRequest);
+    }
+
+    @PostMapping("/{id}/deactivate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserResponse deactivate(@PathVariable long id, HttpServletRequest httpRequest) {
+        return service.setActive(id, false, httpRequest);
+    }
+
     @PostMapping("/{id}/reset-password")
     @PreAuthorize("hasRole('ADMIN')")
     public UserResponse resetPassword(

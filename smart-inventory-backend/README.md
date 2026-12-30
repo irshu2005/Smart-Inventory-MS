@@ -170,3 +170,14 @@ Frontend: `http://localhost:5173` (proxies `/api` to backend). Backend: `http://
 - **Memory sizing**: Argon2id uses 128 MiB per concurrent hash; allocate at least a ~2 GB container with `-Xmx1g`.
 - **Timezone**: Always run the JVM with `-Duser.timezone=UTC`.
 - See [docs/SECURITY.md](docs/SECURITY.md) for security controls and remaining risks.
+
+### Follow-up endpoints
+
+- `GET /api/v1/transfers` also accepts `lotName` and `status` (`OPEN` or `FULLY_RETURNED`), in addition to `requestNumber`, `branchOfficeId`, `fromDate`, and `toDate`.
+- `GET /api/v1/transfers/{id}/movements`: movements of the transfer and of returns against its lines.
+- `GET /api/v1/transfers/export` and `GET /api/v1/returns/export`: `.xlsx` using the same filters as the list endpoints (`ADMIN`, `STOREKEEPER`, `AUDITOR`).
+- `POST /api/v1/users/{id}/activate` and `POST /api/v1/users/{id}/deactivate` (`ADMIN`).
+- Category create/update accept optional `lowStockThreshold` (integer >= 0); category responses include it.
+- Unknown paths return HTTP 404 with the safe error body.
+
+The dev seed (dev profile with `APP_SEED_ENABLED=true`) creates 3 users, 7 categories, 9 vendors, 7 branch offices, 5 units, 42 lots across 2023-2026, 12 transfers, and returns covering all four conditions. Dev-only logins: `admin` / `AdminPass12345!`, `storekeeper` / `StorePass12345!`, `auditor` / `AuditPass12345!`. If the database already contains categories or lots from an earlier seed, business data is skipped; start from an empty database to get the full set.

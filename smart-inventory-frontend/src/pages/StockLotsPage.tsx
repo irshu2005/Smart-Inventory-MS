@@ -48,7 +48,7 @@ export function StockLotsPage() {
       vendorApi.list({ size: 100, active: true }),
       unitApi.list({ size: 100, active: true }),
     ])
-      .then(([c, v, u]) => { setCategories(c.items); setVendors(v.items); setUnits(u.items); })
+      .then(([c, v, u]) => { setCategories(c.content); setVendors(v.content); setUnits(u.content); })
       .catch(setError);
   }, []);
 
@@ -83,7 +83,7 @@ export function StockLotsPage() {
     setVendorId(String(lot.vendorId)); setUnitId(String(lot.unitId));
     setPurchaseOrderNo(lot.purchaseOrderNo); setPurchaseDate(lot.purchaseDate);
     setRackNo(lot.rackNo ?? ""); setPartsNumber(lot.partsNumber ?? ""); setSerialNumber(lot.serialNumber ?? "");
-    setRate(String(lot.rate)); setQuantity(String(lot.originalQuantity));
+    setRate(String(lot.rate)); setQuantity(String(lot.onHandQuantity));
     const map: Record<number, string> = {};
     for (const a of lot.attributes) map[a.position] = a.value;
     setAttrValues(map);
@@ -210,14 +210,14 @@ export function StockLotsPage() {
           </label>
         </div>
 
-        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.items.length === 0 ? <div className="empty">No stock lots match your filters.</div> : (
+        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.content.length === 0 ? <div className="empty">No stock lots match your filters.</div> : (
           <>
             <table>
               <thead>
                 <tr><th>ID</th><th>Name</th><th>Category</th><th>Vendor</th><th>PO / Date</th><th>Rate</th><th>On Hand / Orig</th><th>Repair / WO / Ex</th><th>Rack</th>{canWrite && <th>Actions</th>}</tr>
               </thead>
               <tbody>
-                {pageData.items.map((l) => (
+                {pageData.content.map((l) => (
                   <tr key={l.id}>
                     <td>{l.id}</td>
                     <td><strong>{l.name}</strong></td>

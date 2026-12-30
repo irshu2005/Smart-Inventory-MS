@@ -45,7 +45,11 @@ export function UsersPage() {
 
   async function onUpdate(u: ManagedUser, newRole: Role, newActive: boolean) {
     setError(null); setSuccess(null);
-    try { await userApi.update(u.id, { role: newRole, active: newActive }); await load(); }
+    try {       if (newRole !== u.role) await userApi.update(u.id, { role: newRole, active: u.active });
+      if (newActive !== u.active) {
+        if (newActive) await userApi.activate(u.id);
+        else await userApi.deactivate(u.id);
+      } await load(); }
     catch (err) { setError(err); }
   }
 
@@ -101,12 +105,12 @@ export function UsersPage() {
       )}
 
       <div className="card">
-        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.items.length === 0 ? <div className="empty">No users found.</div> : (
+        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.content.length === 0 ? <div className="empty">No users found.</div> : (
           <>
             <table>
               <thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Must Change Pwd</th><th>Lockout</th><th>Actions</th></tr></thead>
               <tbody>
-                {pageData.items.map((u) => (
+                {pageData.content.map((u) => (
                   <tr key={u.id}>
                     <td><strong>{u.username}</strong></td>
                     <td>

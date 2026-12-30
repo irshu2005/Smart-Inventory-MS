@@ -16,6 +16,8 @@ public interface TransferLineRepository extends JpaRepository<TransferLine, Long
 
     boolean existsByStockLot_Id(long stockLotId);
 
+    boolean existsByStockLot_Category_Id(long categoryId);
+
     List<TransferLine> findByTransfer_IdOrderByIdAsc(long transferId);
 
     List<TransferLine> findByTransfer_IdInOrderByIdAsc(Collection<Long> transferIds);

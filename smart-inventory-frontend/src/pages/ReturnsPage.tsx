@@ -26,20 +26,45 @@ export function ReturnsPage() {
   const [condition, setCondition] = useState<ReturnCondition>("GOOD");
   const [drafts, setDrafts] = useState<ReturnDraft[]>([]);
   const [saving, setSaving] = useState(false);
+  const [fReturnNo, setFReturnNo] = useState("");
+  const [fCondition, setFCondition] = useState("");
+  const [fFrom, setFFrom] = useState("");
+  const [fTo, setFTo] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   const loadOpen = useCallback(async () => {
     const res = await transferApi.openLines({ size: 100, returnableOnly: true });
-    setOpenLines(res.items);
+    setOpenLines(res.content);
   }, []);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
-    try { setPageData(await returnApi.list({ page, size: 20 })); }
+    try { setPageData(await returnApi.list({ page, size: 20, returnNumber: fReturnNo.trim() || undefined, condition: fCondition || undefined, fromDate: fFrom || undefined, toDate: fTo || undefined })); }
     catch (e) { setError(e); } finally { setLoading(false); }
-  }, [page]);
+  }, [page, fReturnNo, fCondition, fFrom, fTo]);
 
   useEffect(() => { void loadOpen().catch(setError); }, [loadOpen]);
   useEffect(() => { void load(); }, [load]);
+
+  function historyFilters() {
+    return {
+      returnNumber: fReturnNo.trim() || undefined,
+      condition: fCondition || undefined,
+      fromDate: fFrom || undefined,
+      toDate: fTo || undefined,
+    };
+  }
+
+  async function onExport() {
+    setExporting(true); setError(null);
+    try {
+      const blob = await returnApi.exportXlsx(historyFilters());
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "returns.xlsx"; a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) { setError(err); } finally { setExporting(false); }
+  }
 
   function addDraft() {
     setError(null);
@@ -76,7 +101,10 @@ export function ReturnsPage() {
 
   return (
     <div>
-      <div className="page-header"><h2>Item Returns</h2></div>
+            <div className="page-header">
+        <h2>Item Returns</h2>
+        <button className="btn" disabled={exporting} onClick={() => void onExport()}>{exporting ? "Exporting..." : "Export Excel (.xlsx)"}</button>
+      </div>
       <ErrorAlert error={error} />
       {success && <div className="alert alert-success">{success}</div>}
 
@@ -134,12 +162,23 @@ export function ReturnsPage() {
 
       <div className="card">
         <h3>Return History</h3>
-        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.items.length === 0 ? <div className="empty">No returns found.</div> : (
+        <div className="filters">
+          <div className="field"><label>Return Number</label><input value={fReturnNo} onChange={(e) => { setFReturnNo(e.target.value); setPage(0); }} /></div>
+          <div className="field"><label>Condition</label>
+            <select value={fCondition} onChange={(e) => { setFCondition(e.target.value); setPage(0); }}>
+              <option value="">All</option>
+              {CONDITIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div className="field"><label>From</label><input type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} /></div>
+          <div className="field"><label>To</label><input type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} /></div>
+        </div>
+        {loading ? <div className="empty">Loading...</div> : !pageData || pageData.content.length === 0 ? <div className="empty">No returns found.</div> : (
           <>
             <table>
               <thead><tr><th>Return #</th><th>Date</th><th>By</th><th>Lines</th></tr></thead>
               <tbody>
-                {pageData.items.map((r) => (
+                {pageData.content.map((r) => (
                   <tr key={r.id}>
                     <td><strong>{r.returnNumber}</strong></td>
                     <td>{r.returnDate}</td>
