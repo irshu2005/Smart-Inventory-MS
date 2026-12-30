@@ -2,7 +2,7 @@ package com.smartinventory.inventory.service;
 
 import java.time.LocalDate;
 
-record StockLotFilter(
+public record StockLotFilter(
         String name,
         Long categoryId,
         Long vendorId,

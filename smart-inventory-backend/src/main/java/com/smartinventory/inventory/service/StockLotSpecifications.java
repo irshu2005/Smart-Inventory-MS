@@ -9,12 +9,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-final class StockLotSpecifications {
+public final class StockLotSpecifications {
 
     private StockLotSpecifications() {
     }
 
-    static Specification<StockLot> matching(StockLotFilter filter) {
+    public static Specification<StockLot> matching(StockLotFilter filter) {
         return (root, query, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (filter.name() != null && !filter.name().isBlank()) {

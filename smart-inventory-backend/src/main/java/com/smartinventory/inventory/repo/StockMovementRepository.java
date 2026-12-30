@@ -3,12 +3,13 @@ package com.smartinventory.inventory.repo;
 import com.smartinventory.inventory.domain.MovementType;
 import com.smartinventory.inventory.domain.StockMovement;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 
-public interface StockMovementRepository extends JpaRepository<StockMovement, Long> {
+public interface StockMovementRepository extends JpaRepository<StockMovement, Long>, JpaSpecificationExecutor<StockMovement> {
 
     boolean existsByStockLot_IdAndMovementType(long stockLotId, MovementType movementType);
 
