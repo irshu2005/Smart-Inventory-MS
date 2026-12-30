@@ -1,92 +1,170 @@
-# Smart-Inventory-MS
+# Smart Inventory Management System
 
-This is our first Project - Smart Inventory Management System
+Web migration of the original Swing desktop inventory ledger into a **Spring Boot REST API** and **React** operator console. It reuses the existing MySQL `mydb` schema and keeps the same warehouse rules: SHA-256 credentials, soft-delete via `dflag`, and **Good-only restock** on returns.
 
-## Overview
+## Purpose
 
-Smart Inventory Management System is designed to efficiently track and manage stock, suppliers, and inventory operations. The system helps businesses streamline inventory processes, reduce errors, and improve productivity.
+Give a single warehouse operator a production-style web desk to:
+
+- register categories, vendors, branch offices, and unit types
+- enter purchase stock
+- query inventory
+- transfer stock to branch offices
+- receive returns with damage status
+- manage the signed-in operator account securely
+
+The original desktop app under `Smart-Inventory-MS/` is left untouched. New work lives in sibling folders:
+
+| Folder | Role |
+|--------|------|
+| `Smart-Inventory-MS/` | Original Java Swing + Hibernate desktop app |
+| `smart-inventory-api/` | Spring Boot 3.4 REST API (Java 21, JPA, JWT) |
+| `smart-inventory-web/` | React 19 + Vite operator UI |
 
 ## Features
 
-- Product and stock tracking
-- Supplier management
-- Inventory operations (add, update, delete)
-- Reporting and analytics
-- User authentication and authorization
-- Intuitive dashboard and UI
+### Authentication & account
+- JWT login against `LoginUser` (SHA-256 password hash, same as Swing)
+- Profile menu (top right): account details, change password, session info, about, sign out
+- Change password: locked current username, current-password check, new/confirm match
+- Wrong password on change does **not** force logout
 
-## Technology Stack
+### Initial records
+- Categories (returnable / non-returnable) with ordered specification labels
+- Vendors
+- Branch offices
+- Unit types
 
-- **Programming Language:** Java
-- **Framework:** Hibernate (for ORM and database operations)
-- **UI:** Java Swing
-- **Database:** MySQL
-- **Application Server:** Apache Tomcat
+### Operations
+- Item entry (purchase order, category, vendor, unit, qty, rate, specs)
+- Stock query with filters
+- Transfer to branch offices (reduces on-hand quantity)
+- Returns of open transfer lines with status: Good / Unrepairable / Needs Repair / Exemption
+- **Only “Good” returns restock** inventory
 
-## Architecture
+### Console UX
+- Sidebar navigation for operations and masters
+- Sticky top bar with live ledger clock and operator profile
+- Dashboard counts for items, categories, vendors, open transfers
 
-- **Java Swing** is used for building the graphical user interface (desktop application).
-- **Hibernate** provides object-relational mapping between Java classes and MySQL tables.
-- **MySQL** is used as the backend database.
-- **Apache Tomcat** hosts the application (if any web modules are present).
+## Tech stack
 
-## Installation
+- **Backend:** Java 21, Spring Boot 3.4, Spring Security (stateless JWT), Spring Data JPA, MySQL 8
+- **Frontend:** React 19, React Router 7, Vite 8
+- **DB:** existing MySQL database `mydb` (Hibernate naming preserved)
 
-### Prerequisites
+## Prerequisites
 
-- Java JDK (8 or above)
-- Apache Tomcat Server
-- MySQL Server
-- [Optional] IDE such as Eclipse or IntelliJ IDEA
+- JDK 21+
+- Maven 3.9+
+- Node.js 20.19+ (Vite 8)
+- MySQL 8 with database `mydb` (or allow create via JDBC URL)
+- Update DB credentials in `smart-inventory-api/src/main/resources/application.properties` if needed
 
-### Steps
+## Default login
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/irshu2005/Smart-Inventory-MS.git
-   ```
+| Field | Value |
+|-------|-------|
+| Username | `ADMIN` |
+| Password | `ADMIN` |
 
-2. **Set up the MySQL Database**
-   - Install MySQL and start the server.
-   - Create a database for the inventory system, e.g., `inventory_db`.
-   - Import the provided SQL schema (if available) or create tables as required by the application.
+If no active login user exists, the API seeds `ADMIN` / `ADMIN` on startup.
 
-3. **Configure Hibernate**
-   - Edit the `hibernate.cfg.xml` file with your MySQL configuration (username, password, database name).
+## How to run
 
-4. **Build the Project**
-   - Open the project in your IDE.
-   - Build the project and resolve any dependencies (add Hibernate and MySQL connector JARs if needed).
+### 1. API
 
-5. **Deploy to Apache Tomcat**
-   - Package the application as a `.war` file if it has a web module.
-   - Deploy the `.war` file to the `webapps` directory of your Tomcat installation.
-   - Start the Tomcat server.
+```bash
+cd smart-inventory-api
+mvn -DskipTests spring-boot:run
+```
 
-6. **Run the Application**
-   - For desktop (Swing) modules, run the main class from your IDE or command line.
-   - For web modules, access the application at `http://localhost:8080/Smart-Inventory-MS`
+API: `http://localhost:8080`
 
-## Usage
+### 2. Web UI
 
-- Access the dashboard through the Swing application.
-- Add and manage products and suppliers.
-- Track inventory movements and generate reports.
+```bash
+cd smart-inventory-web
+npm install
+npm run dev
+```
 
-## Contributing
+UI: `http://localhost:5173` (proxies `/api` → `8080`)
 
-We welcome contributions! Please fork the repository and open a pull request with your proposed changes.
+Prefer `http://localhost:5173` over `127.0.0.1` (CORS allows both).
 
-## License
+### Suggested first-use flow
 
-[Specify License, e.g., MIT License]
+1. Sign in as `ADMIN` / `ADMIN`
+2. Create Categories, Vendors, Branch offices, Unit types
+3. Enter items under **Item entry**
+4. Confirm stock under **Stock query**
+5. Transfer to a branch office, then return with **Good** to restock
 
-## Authors
+## Project layout (API)
 
-- Irshad Ahamad
-- Lavanya Jaiswal
-- Himani Aggarwal
+```
+smart-inventory-api/
+  src/main/java/com/smartinventory/
+    config/       Security, CORS, data seed
+    controller/   REST endpoints under /api/**
+    dto/          Requests & responses
+    entity/       JPA entities mapped to existing tables
+    repository/   Spring Data repositories
+    security/     JWT + SHA-256 encoder
+    service/      Business rules
+```
 
----
+## Main API routes
 
-*For more details, explore the codebase and documentation within the repository.*
+| Method | Path | Notes |
+|--------|------|-------|
+| POST | `/api/auth/login` | Public |
+| POST | `/api/auth/change-password` | Authenticated |
+| GET | `/api/auth/me` | Profile |
+| GET | `/api/dashboard` | Counts |
+| CRUD | `/api/categories`, `/api/vendors`, `/api/branch-offices`, `/api/units` | Masters |
+| CRUD | `/api/items` | Stock items |
+| GET | `/api/stock` | Search |
+| GET | `/api/transfers/open` | Returnable open transfers |
+| POST | `/api/transfers` | Outbound transfer |
+| POST | `/api/returns` | Inbound return |
+
+## End-to-end verification (latest run)
+
+Covered and passing:
+
+- Login success / failure
+- Dashboard + profile
+- Change-password validation (wrong current, mismatch)
+- Category / vendor / office / unit create + update
+- Item create, stock search
+- Transfer reduces qty; over-qty rejected
+- Return unrepairable does not restock; Good restocks
+- All main UI pages load; profile modal; stock search in browser
+
+## Future work
+
+Planned improvements to take this further toward a full production warehouse platform:
+
+- **Roles & multi-user access** — separate admin / clerk / auditor roles with fine-grained permissions
+- **Low-stock & reorder alerts** — thresholds per item/category with dashboard notifications
+- **Audit trail** — immutable history of transfers, returns, and credential changes
+- **Reports & export** — PDF/Excel for stock on hand, transfer slips, return dock summaries
+- **Barcode / QR scanning** — faster item entry and transfer picking
+- **Attachments** — purchase invoices and return photos
+- **Email / WhatsApp notifications** — transfer and return confirmations
+- **Hardened deployment** — env-based secrets, HTTPS, production CORS, Docker Compose (API + MySQL + UI)
+- **Automated test suite** — CI unit + API + Playwright jobs on every PR
+- **Offline / PWA mode** — limited stock lookup when the warehouse network drops
+- **Optional retirement of Swing** — once web parity is complete, archive the desktop client
+
+## Notes
+
+- Soft delete uses existing `dflag` columns (`statusFlag` in JPA).
+- Physical table/column names match the Swing Hibernate model (`PhysicalNamingStrategyStandardImpl`).
+- JWT secret in `application.properties` is for local development only — change it before any shared deployment.
+
+## License / credit
+
+Original desktop project is available for learning and extension. If you reuse that code, keep attribution to the original author as noted in `Smart-Inventory-MS/README.md`.

@@ -1,5 +1,6 @@
 app:
   openapi-enabled: false
+  seed-enabled: false
   hsts-enabled: true
   cookie-secure: true
 

@@ -63,14 +63,14 @@ class MasterDataMigrationRedTest {
     }
 
     @Test
-    void latestMigrationReachesVersion3() {
+    void latestMigrationReachesVersion4() {
         Flyway flyway = Flyway.configure()
                 .dataSource(jdbc.getDataSource())
                 .locations("classpath:db/migration")
                 .load();
         assertThat(flyway.info().current().getVersion().getVersion())
-                .as("V3 active-name migration")
-                .isEqualTo("3");
+                .as("V4 inventory indexes migration")
+                .isEqualTo("4");
     }
 
     @Test

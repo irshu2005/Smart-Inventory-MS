@@ -1,6 +1,8 @@
 # Smart Inventory backend
 
-Spring Boot API for the inventory system. Step 2 adds authentication and authorization. Inventory APIs are not implemented yet.
+Spring Boot API for authentication, master data, and stock lots. A practical guide for setup, roles, and the current APIs is in [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
+Transfer and return APIs are not implemented. The database tables for them are reserved for later steps.
 
 The API listens on port 8080. Local MySQL from Docker Compose is published on host port 3307 so it does not use an existing MySQL on 3306. The future React app is expected at `http://localhost:5173`. Those two origins are the same site (both `localhost`) and different origins, which matches the cookie and CORS settings below.
 
@@ -40,7 +42,9 @@ $env:JAVA_TOOL_OPTIONS = "-Duser.timezone=UTC"
 mvn spring-boot:run
 ```
 
-`http://localhost:8080/actuator/health` should return `{"status":"UP"}` without database details. With the `dev` profile, OpenAPI is available at `http://localhost:8080/swagger-ui.html`.
+`http://localhost:8080/actuator/health` returns `{"groups":["liveness","readiness"],"status":"UP"}` without database details. With the `dev` profile, OpenAPI is available at `http://localhost:8080/swagger-ui.html`.
+
+Stock lots are at `/api/v1/stock-lots`. Creating a lot writes one `RECEIPT`. A later quantity correction writes an `ADJUSTMENT` and does not change that receipt. See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for request fields, search filters, and which roles can write.
 
 Run the JVM in UTC (`-Duser.timezone=UTC`). Lockout and refresh expiry are stored in `DATETIME` columns from the JVM clock. Changing the process time zone later shifts those values.
 
@@ -128,3 +132,52 @@ Tests start MySQL with Testcontainers. Docker must be running.
 ## Dependency scan
 
 The last OWASP Dependency-Check 12.1.3 run used the local NVD cache. That cache was not a fresh NVD download: the update was skipped because a check had finished within the previous 240 minutes. An earlier refresh of the same cache failed to insert CVE-2026-6785 and CVE-2026-6786 because their reference URLs were longer than the cache column allows. Those two rows may still be absent. The run found no vulnerable dependencies in the report it produced, and that result is not a claim that a fresh NVD database was scanned. No vulnerability suppressions were added.
+
+## Full-stack Modules (Steps 5-10)
+
+In addition to Auth, Master Data, and Stock Lots, the backend now exposes:
+
+- **Transfers** (`/api/v1/transfers`, `/api/v1/transfers/open-lines`): multi-line central-warehouse transfers to active branch offices (`ADMIN`, `STOREKEEPER` write; all roles read).
+- **Item Returns** (`/api/v1/returns`): returns against open returnable transfer lines with per-line conditions `GOOD`, `NEEDS_REPAIR`, `UNREPAIRABLE`, `EXEMPTION`.
+- **Stock Movements** (`/api/v1/stock-movements`): filtered, paged stock ledger history.
+- **Excel Export** (`/api/v1/stock-lots/export`): Apache POI `.xlsx` export matching stock-lot filters.
+- **Dashboard Report** (`/api/v1/reports/dashboard`): totals, on-hand value, condition counts, low-stock alerts, and recent movements.
+- **Audit Log** (`/api/v1/audit-events`): `ADMIN`-only filtered, paged audit history.
+- **User Management** (`/api/v1/users`): `ADMIN`-only create, role/active update, password reset, and unlock.
+
+## Dev Seed Data (dev profile only)
+
+Set `SPRING_PROFILES_ACTIVE=dev` and `APP_SEED_ENABLED=true` to idempotently seed sample users, masters, stock lots, a transfer, and a partial return on startup. Sample dev-only logins:
+
+- `admin` / `AdminPass12345!` (`ADMIN`)
+- `storekeeper` / `StorePass12345!` (`STOREKEEPER`)
+- `auditor` / `AuditPass12345!` (`AUDITOR`)
+
+## Running Full Stack with Docker Compose
+
+From `smart-inventory-backend` (with `.env` populated):
+
+```powershell
+docker compose -f docker-compose.fullstack.yml up --build -d
+```
+
+Frontend: `http://localhost:5173` (proxies `/api` to backend). Backend: `http://localhost:8080`.
+
+## Deployment Notes
+
+- **Same-site deployment**: Refresh cookies use `SameSite=Strict`; serve frontend and backend on the same site (or behind the same reverse proxy) in production.
+- **Single-instance rate limiter**: `InMemoryRateLimiter` is per-JVM and not shared across multiple replicas.
+- **Memory sizing**: Argon2id uses 128 MiB per concurrent hash; allocate at least a ~2 GB container with `-Xmx1g`.
+- **Timezone**: Always run the JVM with `-Duser.timezone=UTC`.
+- See [docs/SECURITY.md](docs/SECURITY.md) for security controls and remaining risks.
+
+### Follow-up endpoints
+
+- `GET /api/v1/transfers` also accepts `lotName` and `status` (`OPEN` or `FULLY_RETURNED`), in addition to `requestNumber`, `branchOfficeId`, `fromDate`, and `toDate`.
+- `GET /api/v1/transfers/{id}/movements`: movements of the transfer and of returns against its lines.
+- `GET /api/v1/transfers/export` and `GET /api/v1/returns/export`: `.xlsx` using the same filters as the list endpoints (`ADMIN`, `STOREKEEPER`, `AUDITOR`).
+- `POST /api/v1/users/{id}/activate` and `POST /api/v1/users/{id}/deactivate` (`ADMIN`).
+- Category create/update accept optional `lowStockThreshold` (integer >= 0); category responses include it.
+- Unknown paths return HTTP 404 with the safe error body.
+
+The dev seed (dev profile with `APP_SEED_ENABLED=true`) creates 3 users, 7 categories, 9 vendors, 7 branch offices, 5 units, 42 lots across 2023-2026, 12 transfers, and returns covering all four conditions. Dev-only logins: `admin` / `AdminPass12345!`, `storekeeper` / `StorePass12345!`, `auditor` / `AuditPass12345!`. If the database already contains categories or lots from an earlier seed, business data is skipped; start from an empty database to get the full set.
